@@ -1,7 +1,7 @@
-# Signal Messenger (Recovery Key)
+# Signal Messenger (no phone required)
 
-The Signal REST API used by Home Assistant's `signal_messenger` integration,
-with a setup page that can:
+The Signal REST API used by Home Assistant's `signal_messenger` integration, for
+Signal accounts that **don't need a phone number**. A setup page can:
 
 - recover an existing Signal account with its **Account Key** and **Recovery Key**,
   including accounts that have no phone number;

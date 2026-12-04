@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-rk6
+
+- Renamed to "Signal Messenger (no phone required)". The add-on's ID (`signal_messenger_rk`)
+  and its data are unchanged, so this is a normal update.
+
 ## 0.102.0-rk5
 
 - Contacts showed "(no name)": signal-cli's JSON output keeps the name in the contact's

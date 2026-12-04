@@ -1,10 +1,10 @@
-name: Signal Messenger (Recovery Key)
-version: "0.102.0-rk5"
+name: Signal Messenger (no phone required)
+version: "0.102.0-rk6"
 slug: signal_messenger_rk
 description: >-
-  Signal REST API for the signal_messenger integration, with a setup page for
-  recovering an account with its Account Key and Recovery Key, and for
-  managing the profile name and picture.
+  Signal REST API for accounts without a phone number: log in with the Account
+  Key and Recovery Key, manage the profile and username, and send and receive
+  messages.
 url: https://github.com/domesticatedviking/signal-cli-rest-api
 arch:
   - aarch64

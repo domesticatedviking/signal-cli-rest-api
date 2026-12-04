@@ -22,4 +22,4 @@ COPY --from=build /out/signal-cli-rest-api /usr/bin/signal-cli-rest-api
 USER root
 COPY rootfs/ /
 ENV SIGNAL_CLI_CONFIG_DIR=/config
-LABEL io.hass.type="addon" io.hass.name="Signal Messenger (Recovery Key)"
+LABEL io.hass.type="addon" io.hass.name="Signal Messenger (no phone required)"
