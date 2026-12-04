@@ -1,5 +1,5 @@
 name: Signal Messenger (no phone required)
-version: "0.102.0-rk6"
+version: "0.102.0-rk7"
 slug: signal_messenger_rk
 description: >-
   Signal REST API for accounts without a phone number: log in with the Account

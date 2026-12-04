@@ -92,13 +92,13 @@
     </div>
 
     <div id="no-account" hidden>
-      <p class="sub">No account is set up on this server yet. Recover one with its Account Key and Recovery Key.</p>
+      <p class="sub">No account is set up on this server yet. Recover one with its Account ID and Recovery Key.</p>
       <div id="recover-slot-1"></div>
     </div>
 
     <form id="recover" autocomplete="off">
       <p class="warn">This makes this server the account's main device. Signal on the phone or computer that currently holds the account will be logged out.</p>
-      <label for="r-aci">Account Key <span class="hint">(shown by Signal Android; with or without dashes)</span></label>
+      <label for="r-aci">Account ID <span class="hint">(32 characters shown by Signal Android, also called Account Key; with or without dashes)</span></label>
       <input type="text" id="r-aci" required spellcheck="false" placeholder="12345678-90ab-cdef-1234-567890abcdef">
       <label for="r-key">Recovery Key <span class="hint">(64 characters; spaces are ignored)</span></label>
       <input type="password" id="r-key" required spellcheck="false" autocomplete="off">

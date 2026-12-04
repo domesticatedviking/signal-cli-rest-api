@@ -3,15 +3,51 @@
 The Signal REST API used by Home Assistant's `signal_messenger` integration, for
 Signal accounts that **don't need a phone number**. A setup page can:
 
-- recover an existing Signal account with its **Account Key** and **Recovery Key**,
+- recover an existing Signal account with its **Account ID** (also called Account Key) and **Recovery Key**,
   including accounts that have no phone number;
 - set the account's **profile name, about text and picture**;
 - list the account's **contacts** and send a **test message**.
 
+## Creating an account without a phone number
+
+Signal lets you create an account without a phone number ("Signal Login"). At the time of
+writing this is an **Android beta feature, for new accounts only, with a one-time fee
+(reported as about US$3, paid through Google Pay)**. Check Signal's own article for the
+current steps and conditions:
+[Phone Numberless Registration for Android beta](https://support.signal.org/hc/en-us/articles/11197884108826-Phone-Numberless-Registration-for-Android-beta).
+signal-cli can't create such an account itself (it can't make the payment), so you create it
+in the Signal app and then move it to this add-on.
+
+You need an Android device for that, but it doesn't have to be a phone: an Android emulator on
+a Linux PC works too. This repository includes scripts that set one up:
+[`tools/android-emulator`](https://github.com/domesticatedviking/signal-cli-rest-api/tree/recovery-key-and-setup-ui/tools/android-emulator).
+
+1. **Get Signal's Android beta.** On a real device, join the beta from Signal's page in the
+   Play Store. In the emulator, run `./android-emulator.sh`, sign in to the Play Store with a
+   Google account, and join the beta there.
+2. **Register without a phone number.** In Signal, start registration and choose the option to
+   continue without a phone number, then pay the fee.
+3. **Save the Account ID and Recovery Key.** Signal shows a 32-character **Account ID** (this
+   add-on and signal-cli also call it the **Account Key**) and a 64-character **Recovery Key**.
+   Keep both somewhere safe, such as a password manager. There's no phone number to fall back
+   on: without them the account can't be recovered.
+4. **Choose a username.** Without a phone number, a username is the only way people can find
+   the account. You can also set or change it later on this add-on's setup page.
+5. **Move the account to this add-on:** enter the Account ID and Recovery Key on the setup page
+   (see below). This logs Signal out on the Android device. In the emulator that's expected:
+   the account now lives in the add-on.
+
+Things that may get in the way:
+
+- Google Pay can refuse to work on devices it doesn't trust, which may include emulators. If
+  the payment fails in the emulator, use a real Android device for step 2; the rest is the same.
+- The beta may not be offered in every region.
+- An existing account with a phone number can't be converted into one without.
+
 ## Setting up an account
 
 1. Start the add-on and click **Open Web UI** (or **Signal** in the sidebar).
-2. Under **Recover an account with its Recovery Key**, enter the Account Key and the
+2. Under **Account**, enter the Account ID (Account Key) and the
    Recovery Key from Signal Android, then click **Recover account**.
    If Signal asks for a 6-digit code, enter it and click **Recover account** again.
 3. Recovery doesn't restore the profile, so set the name and picture under **Profile**.

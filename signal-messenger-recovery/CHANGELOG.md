@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.102.0-rk7
+
+- Docs: how to create a Signal account without a phone number and move it to the add-on.
+- New `tools/android-emulator` scripts for running Signal Android in an emulator on Linux.
+- The setup page calls the 32-character value "Account ID", as Signal does (also known as
+  Account Key).
+
 ## 0.102.0-rk6
 
 - Renamed to "Signal Messenger (no phone required)". The add-on's ID (`signal_messenger_rk`)
