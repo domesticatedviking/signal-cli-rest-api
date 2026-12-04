@@ -49,77 +49,104 @@
   ul.list li:last-child { border-bottom: 0; }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em; word-break: break-all; }
   .muted { color: var(--muted); }
+  [hidden] { display: none !important; }
+  h2 .step { display: inline-flex; width: 1.6em; height: 1.6em; border-radius: 50%; align-items: center; justify-content: center;
+             background: var(--accent); color: var(--accent-text); font-size: .8em; margin-right: 8px; vertical-align: 2px; }
+  .current { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .current select { flex: 1; min-width: 240px; width: auto; }
+  details { margin-top: 14px; }
+  details > summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  .sub { color: var(--muted); font-size: .9em; margin: -8px 0 12px; }
   img.preview { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: none; margin-top: 8px; border: 1px solid var(--line); }
 </style>
 </head>
 <body>
 <main>
   <h1>Signal account setup</h1>
-  <p class="lead">Set up this Signal API with an existing account, manage its profile, and send a test message.</p>
+  <p class="lead">Connect a Signal account to this server, then set its profile and send a test message.</p>
 
-  <section>
-    <h2>Accounts on this server</h2>
-    <ul class="list" id="accounts"><li class="muted">Loading…</li></ul>
-    <button class="secondary" type="button" id="refresh">Refresh</button>
-  </section>
+  <p class="muted" id="loading">Loading…</p>
+  <div class="msg" id="load-msg"></div>
 
-  <section>
-    <h2>Recover an account with its Recovery Key</h2>
-    <p class="warn">This makes this server the account's main device. Signal on the phone or computer that currently holds the account will be logged out.</p>
+  <!-- Step 1: get an account onto the server -->
+  <section id="step-account" hidden>
+    <h2><span class="step">1</span>Account</h2>
+
+    <div id="have-account" hidden>
+      <label for="acct">Account in use</label>
+      <div class="current">
+        <select id="acct"></select>
+        <button class="secondary" type="button" id="refresh" style="margin-top:0">Refresh</button>
+      </div>
+      <div class="msg" id="acct-msg"></div>
+      <details id="recover-more">
+        <summary>Recover a different account</summary>
+        <div id="recover-slot-2"></div>
+      </details>
+    </div>
+
+    <div id="no-account" hidden>
+      <p class="sub">No account is set up on this server yet. Recover one with its Account Key and Recovery Key.</p>
+      <div id="recover-slot-1"></div>
+    </div>
+
     <form id="recover" autocomplete="off">
-      <label for="r-aci">Account Key <span class="hint">(ACI, shown by Signal Android; with or without dashes)</span></label>
+      <p class="warn">This makes this server the account's main device. Signal on the phone or computer that currently holds the account will be logged out.</p>
+      <label for="r-aci">Account Key <span class="hint">(shown by Signal Android; with or without dashes)</span></label>
       <input type="text" id="r-aci" required spellcheck="false" placeholder="12345678-90ab-cdef-1234-567890abcdef">
       <label for="r-key">Recovery Key <span class="hint">(64 characters; spaces are ignored)</span></label>
       <input type="password" id="r-key" required spellcheck="false" autocomplete="off">
       <label class="check"><input type="checkbox" id="r-show"> Show key</label>
-      <label for="r-totp">6-digit code <span class="hint">(only if a previous attempt asked for one)</span></label>
-      <input type="text" id="r-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" spellcheck="false">
+      <div id="totp-row" hidden>
+        <label for="r-totp">6-digit code <span class="hint">(Signal asked for one)</span></label>
+        <input type="text" id="r-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" spellcheck="false">
+      </div>
       <label class="check"><input type="checkbox" id="r-rereg" checked> Replace any copy of this account already stored here</label>
       <button type="submit">Recover account</button>
       <div class="msg" id="r-msg"></div>
     </form>
   </section>
 
-  <section>
-    <h2>Profile</h2>
-    <form id="profile">
-      <label for="p-acct">Account</label>
-      <select id="p-acct" class="acct-select" required></select>
-      <label for="p-name">Profile name</label>
-      <input type="text" id="p-name" required>
-      <label for="p-about">About <span class="hint">(optional; leave empty to keep the current text)</span></label>
-      <input type="text" id="p-about">
-      <label for="p-avatar">Profile picture <span class="hint">(optional; JPG or PNG, square works best)</span></label>
-      <input type="file" id="p-avatar" accept="image/jpeg,image/png,image/webp">
-      <img class="preview" id="p-preview" alt="Selected picture">
-      <label class="check"><input type="checkbox" id="p-remove"> Remove the current picture</label>
-      <button type="submit">Save profile</button>
-      <div class="msg" id="p-msg"></div>
-    </form>
-  </section>
+  <!-- Steps 2-4 only appear once an account is selected -->
+  <div id="account-steps" hidden>
+    <section>
+      <h2><span class="step">2</span>Profile</h2>
+      <p class="sub">For <code class="acct-label"></code>. Recovery doesn't restore the name or picture, so set them here.</p>
+      <form id="profile">
+        <label for="p-name">Profile name</label>
+        <input type="text" id="p-name" required>
+        <label for="p-about">About <span class="hint">(optional; leave empty to keep the current text)</span></label>
+        <input type="text" id="p-about">
+        <label for="p-avatar">Profile picture <span class="hint">(optional; JPG or PNG, square works best)</span></label>
+        <input type="file" id="p-avatar" accept="image/jpeg,image/png,image/webp">
+        <img class="preview" id="p-preview" alt="Selected picture">
+        <label class="check"><input type="checkbox" id="p-remove"> Remove the current picture</label>
+        <button type="submit">Save profile</button>
+        <div class="msg" id="p-msg"></div>
+      </form>
+    </section>
 
-  <section>
-    <h2>Contacts</h2>
-    <label for="c-acct">Account</label>
-    <select id="c-acct" class="acct-select"></select>
-    <button class="secondary" type="button" id="c-load">Load contacts</button>
-    <ul class="list" id="contacts" style="margin-top:12px"></ul>
-    <div class="msg" id="c-msg"></div>
-  </section>
+    <section>
+      <h2><span class="step">3</span>Contacts</h2>
+      <p class="sub">People this account knows. Use <b>Message</b> to fill in step 4.</p>
+      <ul class="list" id="contacts"></ul>
+      <button class="secondary" type="button" id="c-load">Reload contacts</button>
+      <div class="msg" id="c-msg"></div>
+    </section>
 
-  <section>
-    <h2>Send a test message</h2>
-    <form id="send">
-      <label for="s-acct">From</label>
-      <select id="s-acct" class="acct-select" required></select>
-      <label for="s-to">To <span class="hint">(phone number, or a contact's ID from the list above)</span></label>
-      <input type="text" id="s-to" required spellcheck="false">
-      <label for="s-text">Message</label>
-      <textarea id="s-text" required>Test message from Home Assistant</textarea>
-      <button type="submit">Send</button>
-      <div class="msg" id="s-msg"></div>
-    </form>
-  </section>
+    <section>
+      <h2><span class="step">4</span>Send a test message</h2>
+      <p class="sub">From <code class="acct-label"></code>.</p>
+      <form id="send">
+        <label for="s-to">To <span class="hint">(phone number, or a contact's ID from step 3)</span></label>
+        <input type="text" id="s-to" required spellcheck="false">
+        <label for="s-text">Message</label>
+        <textarea id="s-text" required>Test message from Home Assistant</textarea>
+        <button type="submit">Send</button>
+        <div class="msg" id="s-msg"></div>
+      </form>
+    </section>
+  </div>
 </main>
 <script>
 // All URLs are relative so the page also works behind Home Assistant ingress.
@@ -137,7 +164,7 @@ async function call(method, path, body) {
   try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
   if (!res.ok) {
     const msg = (data && data.error) ? data.error : (text || res.statusText);
-    throw new Error(msg.trim());
+    throw new Error(String(msg).trim());
   }
   return data;
 }
@@ -147,6 +174,7 @@ function show(id, ok, text) {
   el.className = "msg " + (ok ? "ok" : "err");
   el.textContent = text;
 }
+function clear(id) { $(id).className = "msg"; $(id).textContent = ""; }
 
 async function busy(form, fn) {
   const btn = form.querySelector("button[type=submit]");
@@ -154,64 +182,107 @@ async function busy(form, fn) {
   try { await fn(); } finally { if (btn) btn.disabled = false; }
 }
 
-async function loadAccounts() {
-  const list = $("accounts");
-  try {
-    const accounts = await call("GET", "v1/accounts");
-    list.innerHTML = "";
-    if (!accounts || accounts.length === 0) {
-      list.innerHTML = '<li class="muted">No accounts yet. Use the form below to recover one.</li>';
-    }
-    (accounts || []).forEach((a) => {
-      const li = document.createElement("li");
-      const c = document.createElement("code");
-      c.textContent = a;
-      li.appendChild(c);
-      list.appendChild(li);
-    });
-    document.querySelectorAll(".acct-select").forEach((sel) => {
-      const prev = sel.value;
-      sel.innerHTML = "";
-      (accounts || []).forEach((a) => {
-        const o = document.createElement("option");
-        o.value = a; o.textContent = a;
-        sel.appendChild(o);
-      });
-      if (prev) sel.value = prev;
-    });
-  } catch (e) {
-    list.innerHTML = "";
-    const li = document.createElement("li");
-    li.className = "muted";
-    li.textContent = "Couldn't load accounts: " + e.message;
-    list.appendChild(li);
-  }
+// /v1/accounts returns objects ({number, aci}); older versions return plain strings.
+function accountId(a) {
+  if (typeof a === "string") return a;
+  return a.number || a.aci || "";
+}
+function accountLabel(a) {
+  if (typeof a === "string") return a;
+  if (a.number) return a.number + (a.aci ? "  (" + a.aci + ")" : "");
+  return a.aci + "  (no phone number)";
 }
 
-$("refresh").addEventListener("click", loadAccounts);
+function normalizeAci(raw) {
+  // Signal Android shows the Account Key as 32 hex characters; the API wants dashes.
+  let aci = raw.replace(/\s+/g, "");
+  if (/^[0-9a-fA-F]{32}$/.test(aci)) {
+    aci = [aci.slice(0, 8), aci.slice(8, 12), aci.slice(12, 16), aci.slice(16, 20), aci.slice(20)].join("-");
+  }
+  return aci;
+}
+
+function current() { return $("acct").value; }
+
+// Put the single recovery form where it belongs for the current state.
+function placeRecoverForm(hasAccounts) {
+  const slot = hasAccounts ? $("recover-slot-2") : $("recover-slot-1");
+  slot.appendChild($("recover"));
+}
+
+function selectAccount(id) {
+  if (!id) { $("account-steps").hidden = true; return; }
+  $("acct").value = id;
+  document.querySelectorAll(".acct-label").forEach((el) => { el.textContent = id; });
+  clear("p-msg"); clear("s-msg");
+  if (id !== selectAccount.last) { clear("acct-msg"); }
+  selectAccount.last = id;
+  $("account-steps").hidden = false;
+  loadContacts();
+}
+
+async function loadAccounts(preferId) {
+  clear("load-msg");
+  let accounts;
+  try {
+    accounts = (await call("GET", "v1/accounts")) || [];
+  } catch (e) {
+    $("loading").hidden = true;
+    show("load-msg", false, "Couldn't load the accounts on this server: " + e.message + "\nCheck the add-on log, then reload this page.");
+    return;
+  }
+  $("loading").hidden = true;
+  $("step-account").hidden = false;
+
+  const sel = $("acct");
+  const previous = preferId || sel.value;
+  sel.innerHTML = "";
+  accounts.forEach((a) => {
+    const o = document.createElement("option");
+    o.value = accountId(a);
+    o.textContent = accountLabel(a);
+    sel.appendChild(o);
+  });
+
+  const has = accounts.length > 0;
+  $("have-account").hidden = !has;
+  $("no-account").hidden = has;
+  placeRecoverForm(has);
+
+  if (!has) { selectAccount(""); return; }
+  const ids = accounts.map(accountId);
+  // Account IDs are compared case-insensitively; the API stores ACIs in lowercase.
+  const match = ids.find((id) => previous && id.toLowerCase() === previous.toLowerCase());
+  selectAccount(match || ids[0]);
+}
+
+$("acct").addEventListener("change", () => selectAccount(current()));
+$("refresh").addEventListener("click", () => loadAccounts());
 $("r-show").addEventListener("change", (e) => { $("r-key").type = e.target.checked ? "text" : "password"; });
 
 $("recover").addEventListener("submit", (ev) => {
   ev.preventDefault();
-  const form = ev.target;
-  busy(form, async () => {
-    // Signal Android shows the Account Key as 32 hex characters; the API wants dashes.
-    let aci = $("r-aci").value.replace(/\s+/g, "");
-    if (/^[0-9a-fA-F]{32}$/.test(aci)) {
-      aci = [aci.slice(0, 8), aci.slice(8, 12), aci.slice(12, 16), aci.slice(16, 20), aci.slice(20)].join("-");
-    }
+  busy(ev.target, async () => {
+    const aci = normalizeAci($("r-aci").value);
     const body = { recovery_key: $("r-key").value, reregister: $("r-rereg").checked };
     const totp = $("r-totp").value.trim();
     if (totp) body.totp = totp;
     try {
       await call("POST", "v1/register/" + encodeURIComponent(aci), body);
-      $("r-key").value = "";
-      $("r-totp").value = "";
-      show("r-msg", true, "Account recovered. It's now active on this server.\nSignal Android or the app that held it before has been logged out.\nTip: set the profile name and picture again below; recovery doesn't restore them.");
-      loadAccounts();
+      $("r-key").value = ""; $("r-totp").value = ""; $("totp-row").hidden = true;
+      clear("r-msg");
+      $("recover-more").open = false;
+      await loadAccounts(aci);
+      show("acct-msg", true, "Account recovered and now active on this server. The app that held it before has been logged out.");
+      $("profile").scrollIntoView({ behavior: "smooth", block: "start" });
+      $("p-name").focus({ preventScroll: true });
     } catch (e) {
       let text = "Recovery failed: " + e.message;
-      if (/totp/i.test(e.message)) text += "\n\nEnter the 6-digit code and try again.";
+      if (/totp/i.test(e.message)) {
+        $("totp-row").hidden = false;
+        $("r-totp").focus();
+        text += "\n\nSignal wants a 6-digit code. Enter it above and click Recover account again.";
+      }
       show("r-msg", false, text);
     }
   });
@@ -222,6 +293,9 @@ $("p-avatar").addEventListener("change", () => {
   const img = $("p-preview");
   if (f) { img.src = URL.createObjectURL(f); img.style.display = "block"; $("p-remove").checked = false; }
   else { img.style.display = "none"; }
+});
+$("p-remove").addEventListener("change", (e) => {
+  if (e.target.checked) { $("p-avatar").value = ""; $("p-preview").style.display = "none"; }
 });
 
 function fileToBase64(file) {
@@ -236,7 +310,6 @@ function fileToBase64(file) {
 $("profile").addEventListener("submit", (ev) => {
   ev.preventDefault();
   busy(ev.target, async () => {
-    const acct = $("p-acct").value;
     const body = { name: $("p-name").value.trim(), remove_avatar: $("p-remove").checked };
     const about = $("p-about").value.trim();
     if (about) body.about = about;
@@ -247,7 +320,7 @@ $("profile").addEventListener("submit", (ev) => {
         body.base64_avatar = await fileToBase64(f);
         body.remove_avatar = false;
       }
-      await call("PUT", "v1/profiles/" + encodeURIComponent(acct), body);
+      await call("PUT", "v1/profiles/" + encodeURIComponent(current()), body);
       show("p-msg", true, "Profile saved. Other people's Signal apps may take a few minutes to show the change.");
     } catch (e) {
       show("p-msg", false, "Couldn't save the profile: " + e.message);
@@ -255,30 +328,34 @@ $("profile").addEventListener("submit", (ev) => {
   });
 });
 
-$("c-load").addEventListener("click", async () => {
-  const acct = $("c-acct").value;
+async function loadContacts() {
+  const acct = current();
   const list = $("contacts");
   list.innerHTML = '<li class="muted">Loading…</li>';
-  $("c-msg").className = "msg";
+  clear("c-msg");
   try {
     const contacts = await call("GET", "v1/contacts/" + encodeURIComponent(acct));
+    if (acct !== current()) return; // the account changed while loading
     list.innerHTML = "";
     if (!contacts || contacts.length === 0) {
-      list.innerHTML = '<li class="muted">No contacts yet. Contacts appear after someone messages this account, or after it receives messages.</li>';
+      list.innerHTML = '<li class="muted">No contacts yet. They appear once this account has exchanged messages with someone.</li>';
       return;
     }
     contacts.forEach((c) => {
       const li = document.createElement("li");
+      const left = document.createElement("div");
       const name = document.createElement("span");
       name.textContent = c.profile_name || c.name || c.given_name || c.username || "(no name)";
       const id = document.createElement("code");
       id.textContent = c.number || c.uuid;
-      const use = document.createElement("button");
-      use.type = "button"; use.className = "secondary"; use.textContent = "Message";
-      use.style.marginTop = "0";
-      use.addEventListener("click", () => { $("s-to").value = c.number || c.uuid; $("s-acct").value = acct; $("s-text").focus(); });
-      const left = document.createElement("div");
       left.appendChild(name); left.appendChild(document.createElement("br")); left.appendChild(id);
+      const use = document.createElement("button");
+      use.type = "button"; use.className = "secondary"; use.textContent = "Message"; use.style.marginTop = "0";
+      use.addEventListener("click", () => {
+        $("s-to").value = c.number || c.uuid;
+        $("send").scrollIntoView({ behavior: "smooth", block: "start" });
+        $("s-text").focus({ preventScroll: true });
+      });
       li.appendChild(left); li.appendChild(use);
       list.appendChild(li);
     });
@@ -286,17 +363,14 @@ $("c-load").addEventListener("click", async () => {
     list.innerHTML = "";
     show("c-msg", false, "Couldn't load contacts: " + e.message);
   }
-});
+}
+$("c-load").addEventListener("click", loadContacts);
 
 $("send").addEventListener("submit", (ev) => {
   ev.preventDefault();
   busy(ev.target, async () => {
     try {
-      await call("POST", "v2/send", {
-        number: $("s-acct").value,
-        recipients: [$("s-to").value.trim()],
-        message: $("s-text").value,
-      });
+      await call("POST", "v2/send", { number: current(), recipients: [$("s-to").value.trim()], message: $("s-text").value });
       show("s-msg", true, "Sent.");
     } catch (e) {
       show("s-msg", false, "Couldn't send: " + e.message);
