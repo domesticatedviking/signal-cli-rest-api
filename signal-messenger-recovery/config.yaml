@@ -1,0 +1,31 @@
+name: Signal Messenger (Recovery Key)
+version: "0.102.0-rk1"
+slug: signal_messenger_rk
+description: >-
+  Signal REST API for the signal_messenger integration, with a setup page for
+  recovering an account with its Account Key and Recovery Key, and for
+  managing the profile name and picture.
+url: https://github.com/domesticatedviking/signal-cli-rest-api
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false
+startup: services
+boot: auto
+ingress: true
+ingress_port: 8080
+panel_icon: mdi:message-lock
+panel_title: Signal
+map:
+  - addon_config:rw
+ports:
+  8080/tcp: null
+ports_description:
+  8080/tcp: REST API on the host (not needed for the Home Assistant integration)
+options:
+  mode: normal
+  log_level: info
+schema:
+  mode: list(normal|native|json-rpc|json-rpc-native)
+  log_level: list(debug|info|warn|error)

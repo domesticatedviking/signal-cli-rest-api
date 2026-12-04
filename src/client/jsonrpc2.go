@@ -163,7 +163,7 @@ func (r *JsonRpc2Client) getRaw(command string, account *string, args interface{
 		}
 	}
 
-	log.Debug("json-rpc command: ", string(fullCommandBytes))
+	log.Debug("json-rpc command: ", utils.RedactJsonRpc(string(fullCommandBytes)))
 
 	_, err = r.conn.Write([]byte(string(fullCommandBytes) + "\n"))
 	if err != nil {

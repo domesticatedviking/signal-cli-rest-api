@@ -100,7 +100,7 @@ func (s *CliClient) Execute(wait bool, args []string, stdin string) (string, err
 	if stdin != "" {
 		fullCmd += "echo '" + stdin + "' | "
 	}
-	fullCmd += signalCliBinary + " " + strings.Join(args, " ")
+	fullCmd += signalCliBinary + " " + strings.Join(utils.RedactCliArgs(args), " ")
 
 	log.Debug("*) su signal-api")
 	log.Debug("*) ", fullCmd)

@@ -814,16 +814,17 @@ func (s *SignalClient) About() About {
 	return about
 }
 
-func (s *SignalClient) RegisterNumber(number string, useVoice bool, captcha string) error {
+func (s *SignalClient) RegisterNumber(number string, useVoice bool, captcha string, reregister bool) error {
 	var err error
 	var jsonRpc2Client *JsonRpc2Client
 	if s.signalCliMode == JsonRpc {
 		type Request struct {
-			UseVoice bool   `json:"voice,omitempty"`
-			Captcha  string `json:"captcha,omitempty"`
-			Account  string `json:"account,omitempty"`
+			UseVoice   bool   `json:"voice,omitempty"`
+			Captcha    string `json:"captcha,omitempty"`
+			Account    string `json:"account,omitempty"`
+			Reregister bool   `json:"reregister,omitempty"`
 		}
-		request := Request{Account: number}
+		request := Request{Account: number, Reregister: reregister}
 
 		if useVoice {
 			request.UseVoice = useVoice
@@ -840,6 +841,10 @@ func (s *SignalClient) RegisterNumber(number string, useVoice bool, captcha stri
 		_, err = jsonRpc2Client.getRaw("register", nil, request)
 	} else {
 		command := []string{"--config", s.signalCliConfig, "-a", number, "register"}
+
+		if reregister {
+			command = append(command, "--reregister")
+		}
 
 		if useVoice {
 			command = append(command, "--voice")
@@ -858,6 +863,38 @@ func (s *SignalClient) RegisterNumber(number string, useVoice bool, captcha stri
 		}
 	}
 
+	return err
+}
+
+// RecoverAccount takes over an existing account (also one without a phone number)
+// using its ACI and Recovery Key, as `signal-cli -a ACI register --recovery-key KEY`.
+func (s *SignalClient) RecoverAccount(aci string, recoveryKey string, totp string, reregister bool) error {
+	var err error
+	if s.signalCliMode == JsonRpc {
+		type Request struct {
+			Account     string `json:"account"`
+			RecoveryKey string `json:"recovery-key"`
+			Totp        string `json:"totp,omitempty"`
+			Reregister  bool   `json:"reregister,omitempty"`
+		}
+		request := Request{Account: aci, RecoveryKey: recoveryKey, Totp: totp, Reregister: reregister}
+
+		jsonRpc2Client, err := s.getJsonRpc2Client()
+		if err != nil {
+			return err
+		}
+		_, err = jsonRpc2Client.getRaw("register", nil, request)
+		return err
+	}
+
+	command := []string{"--config", s.signalCliConfig, "-a", aci, "register", "--recovery-key", recoveryKey}
+	if totp != "" {
+		command = append(command, "--totp", totp)
+	}
+	if reregister {
+		command = append(command, "--reregister")
+	}
+	_, err = s.cliClient.Execute(true, command, "")
 	return err
 }
 
@@ -1959,7 +1996,7 @@ func (s *SignalClient) GetAttachment(attachment string) ([]byte, error) {
 	return attachmentBytes, nil
 }
 
-func (s *SignalClient) UpdateProfile(number string, profileName string, base64Avatar string, about *string) error {
+func (s *SignalClient) UpdateProfile(number string, profileName string, base64Avatar string, about *string, removeAvatar bool) error {
 	var err error
 	var avatarTmpPath string
 	if base64Avatar != "" {
@@ -2007,7 +2044,7 @@ func (s *SignalClient) UpdateProfile(number string, profileName string, base64Av
 		request := Request{Name: profileName}
 		request.About = about
 		if base64Avatar == "" {
-			request.RemoveAvatar = true
+			request.RemoveAvatar = removeAvatar
 		} else {
 			request.Avatar = avatarTmpPath
 			request.RemoveAvatar = false
@@ -2021,7 +2058,9 @@ func (s *SignalClient) UpdateProfile(number string, profileName string, base64Av
 	} else {
 		cmd := []string{"--config", s.signalCliConfig, "-a", number, "updateProfile", "--given-name", profileName}
 		if base64Avatar == "" {
-			cmd = append(cmd, "--remove-avatar")
+			if removeAvatar {
+				cmd = append(cmd, "--remove-avatar")
+			}
 		} else {
 			cmd = append(cmd, []string{"--avatar", avatarTmpPath}...)
 		}

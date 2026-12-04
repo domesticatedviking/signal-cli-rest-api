@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal account setup</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2228; --muted: #5f6b77;
+    --line: #dde2e7; --accent: #2c6bed; --accent-text: #fff;
+    --ok: #1f7a43; --ok-bg: #e7f5ec; --err: #b3261e; --err-bg: #fdecea;
+    --warn-bg: #fff6e0; --warn: #7a5300;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111417; --card: #1a1f24; --text: #e6e9ec; --muted: #9aa5b1;
+      --line: #2c333a; --accent: #5b8ff9; --accent-text: #0b1020;
+      --ok: #7fd6a0; --ok-bg: #16301f; --err: #f2a29c; --err-bg: #3a1a18;
+      --warn-bg: #3a2f12; --warn: #f0cf7a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+            padding: 18px 20px; margin-bottom: 18px; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  label .hint { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], textarea, select {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--bg); color: var(--text); font: inherit; }
+  textarea { min-height: 70px; resize: vertical; }
+  .check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-weight: 400; }
+  .check input { margin: 0; }
+  button { margin-top: 14px; padding: 8px 16px; border: 0; border-radius: 6px;
+           background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  button:disabled { opacity: .6; cursor: progress; }
+  .msg { margin-top: 12px; padding: 8px 12px; border-radius: 6px; display: none; white-space: pre-wrap; word-break: break-word; }
+  .msg.ok { display: block; background: var(--ok-bg); color: var(--ok); }
+  .msg.err { display: block; background: var(--err-bg); color: var(--err); }
+  .warn { background: var(--warn-bg); color: var(--warn); padding: 8px 12px; border-radius: 6px; margin: 0 0 8px; }
+  ul.list { list-style: none; padding: 0; margin: 0; }
+  ul.list li { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  ul.list li:last-child { border-bottom: 0; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em; word-break: break-all; }
+  .muted { color: var(--muted); }
+  img.preview { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: none; margin-top: 8px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Signal account setup</h1>
+  <p class="lead">Set up this Signal API with an existing account, manage its profile, and send a test message.</p>
+
+  <section>
+    <h2>Accounts on this server</h2>
+    <ul class="list" id="accounts"><li class="muted">Loading…</li></ul>
+    <button class="secondary" type="button" id="refresh">Refresh</button>
+  </section>
+
+  <section>
+    <h2>Recover an account with its Recovery Key</h2>
+    <p class="warn">This makes this server the account's main device. Signal on the phone or computer that currently holds the account will be logged out.</p>
+    <form id="recover" autocomplete="off">
+      <label for="r-aci">Account Key <span class="hint">(ACI, shown by Signal Android; with or without dashes)</span></label>
+      <input type="text" id="r-aci" required spellcheck="false" placeholder="12345678-90ab-cdef-1234-567890abcdef">
+      <label for="r-key">Recovery Key <span class="hint">(64 characters; spaces are ignored)</span></label>
+      <input type="password" id="r-key" required spellcheck="false" autocomplete="off">
+      <label class="check"><input type="checkbox" id="r-show"> Show key</label>
+      <label for="r-totp">6-digit code <span class="hint">(only if a previous attempt asked for one)</span></label>
+      <input type="text" id="r-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" spellcheck="false">
+      <label class="check"><input type="checkbox" id="r-rereg" checked> Replace any copy of this account already stored here</label>
+      <button type="submit">Recover account</button>
+      <div class="msg" id="r-msg"></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Profile</h2>
+    <form id="profile">
+      <label for="p-acct">Account</label>
+      <select id="p-acct" class="acct-select" required></select>
+      <label for="p-name">Profile name</label>
+      <input type="text" id="p-name" required>
+      <label for="p-about">About <span class="hint">(optional; leave empty to keep the current text)</span></label>
+      <input type="text" id="p-about">
+      <label for="p-avatar">Profile picture <span class="hint">(optional; JPG or PNG, square works best)</span></label>
+      <input type="file" id="p-avatar" accept="image/jpeg,image/png,image/webp">
+      <img class="preview" id="p-preview" alt="Selected picture">
+      <label class="check"><input type="checkbox" id="p-remove"> Remove the current picture</label>
+      <button type="submit">Save profile</button>
+      <div class="msg" id="p-msg"></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Contacts</h2>
+    <label for="c-acct">Account</label>
+    <select id="c-acct" class="acct-select"></select>
+    <button class="secondary" type="button" id="c-load">Load contacts</button>
+    <ul class="list" id="contacts" style="margin-top:12px"></ul>
+    <div class="msg" id="c-msg"></div>
+  </section>
+
+  <section>
+    <h2>Send a test message</h2>
+    <form id="send">
+      <label for="s-acct">From</label>
+      <select id="s-acct" class="acct-select" required></select>
+      <label for="s-to">To <span class="hint">(phone number, or a contact's ID from the list above)</span></label>
+      <input type="text" id="s-to" required spellcheck="false">
+      <label for="s-text">Message</label>
+      <textarea id="s-text" required>Test message from Home Assistant</textarea>
+      <button type="submit">Send</button>
+      <div class="msg" id="s-msg"></div>
+    </form>
+  </section>
+</main>
+<script>
+// All URLs are relative so the page also works behind Home Assistant ingress.
+const $ = (id) => document.getElementById(id);
+
+async function call(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+  if (!res.ok) {
+    const msg = (data && data.error) ? data.error : (text || res.statusText);
+    throw new Error(msg.trim());
+  }
+  return data;
+}
+
+function show(id, ok, text) {
+  const el = $(id);
+  el.className = "msg " + (ok ? "ok" : "err");
+  el.textContent = text;
+}
+
+async function busy(form, fn) {
+  const btn = form.querySelector("button[type=submit]");
+  if (btn) btn.disabled = true;
+  try { await fn(); } finally { if (btn) btn.disabled = false; }
+}
+
+async function loadAccounts() {
+  const list = $("accounts");
+  try {
+    const accounts = await call("GET", "v1/accounts");
+    list.innerHTML = "";
+    if (!accounts || accounts.length === 0) {
+      list.innerHTML = '<li class="muted">No accounts yet. Use the form below to recover one.</li>';
+    }
+    (accounts || []).forEach((a) => {
+      const li = document.createElement("li");
+      const c = document.createElement("code");
+      c.textContent = a;
+      li.appendChild(c);
+      list.appendChild(li);
+    });
+    document.querySelectorAll(".acct-select").forEach((sel) => {
+      const prev = sel.value;
+      sel.innerHTML = "";
+      (accounts || []).forEach((a) => {
+        const o = document.createElement("option");
+        o.value = a; o.textContent = a;
+        sel.appendChild(o);
+      });
+      if (prev) sel.value = prev;
+    });
+  } catch (e) {
+    list.innerHTML = "";
+    const li = document.createElement("li");
+    li.className = "muted";
+    li.textContent = "Couldn't load accounts: " + e.message;
+    list.appendChild(li);
+  }
+}
+
+$("refresh").addEventListener("click", loadAccounts);
+$("r-show").addEventListener("change", (e) => { $("r-key").type = e.target.checked ? "text" : "password"; });
+
+$("recover").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  busy(form, async () => {
+    const aci = $("r-aci").value.trim();
+    const body = { recovery_key: $("r-key").value, reregister: $("r-rereg").checked };
+    const totp = $("r-totp").value.trim();
+    if (totp) body.totp = totp;
+    try {
+      await call("POST", "v1/register/" + encodeURIComponent(aci), body);
+      $("r-key").value = "";
+      $("r-totp").value = "";
+      show("r-msg", true, "Account recovered. It's now active on this server.\nSignal Android or the app that held it before has been logged out.\nTip: set the profile name and picture again below; recovery doesn't restore them.");
+      loadAccounts();
+    } catch (e) {
+      let text = "Recovery failed: " + e.message;
+      if (/totp/i.test(e.message)) text += "\n\nEnter the 6-digit code and try again.";
+      show("r-msg", false, text);
+    }
+  });
+});
+
+$("p-avatar").addEventListener("change", () => {
+  const f = $("p-avatar").files[0];
+  const img = $("p-preview");
+  if (f) { img.src = URL.createObjectURL(f); img.style.display = "block"; $("p-remove").checked = false; }
+  else { img.style.display = "none"; }
+});
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+$("profile").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  busy(ev.target, async () => {
+    const acct = $("p-acct").value;
+    const body = { name: $("p-name").value.trim(), remove_avatar: $("p-remove").checked };
+    const about = $("p-about").value.trim();
+    if (about) body.about = about;
+    const f = $("p-avatar").files[0];
+    try {
+      if (f) {
+        if (f.size > 5 * 1024 * 1024) throw new Error("The picture is larger than 5 MB.");
+        body.base64_avatar = await fileToBase64(f);
+        body.remove_avatar = false;
+      }
+      await call("PUT", "v1/profiles/" + encodeURIComponent(acct), body);
+      show("p-msg", true, "Profile saved. Other people's Signal apps may take a few minutes to show the change.");
+    } catch (e) {
+      show("p-msg", false, "Couldn't save the profile: " + e.message);
+    }
+  });
+});
+
+$("c-load").addEventListener("click", async () => {
+  const acct = $("c-acct").value;
+  const list = $("contacts");
+  list.innerHTML = '<li class="muted">Loading…</li>';
+  $("c-msg").className = "msg";
+  try {
+    const contacts = await call("GET", "v1/contacts/" + encodeURIComponent(acct));
+    list.innerHTML = "";
+    if (!contacts || contacts.length === 0) {
+      list.innerHTML = '<li class="muted">No contacts yet. Contacts appear after someone messages this account, or after it receives messages.</li>';
+      return;
+    }
+    contacts.forEach((c) => {
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = c.profile_name || c.name || c.given_name || c.username || "(no name)";
+      const id = document.createElement("code");
+      id.textContent = c.number || c.uuid;
+      const use = document.createElement("button");
+      use.type = "button"; use.className = "secondary"; use.textContent = "Message";
+      use.style.marginTop = "0";
+      use.addEventListener("click", () => { $("s-to").value = c.number || c.uuid; $("s-acct").value = acct; $("s-text").focus(); });
+      const left = document.createElement("div");
+      left.appendChild(name); left.appendChild(document.createElement("br")); left.appendChild(id);
+      li.appendChild(left); li.appendChild(use);
+      list.appendChild(li);
+    });
+  } catch (e) {
+    list.innerHTML = "";
+    show("c-msg", false, "Couldn't load contacts: " + e.message);
+  }
+});
+
+$("send").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  busy(ev.target, async () => {
+    try {
+      await call("POST", "v2/send", {
+        number: $("s-acct").value,
+        recipients: [$("s-to").value.trim()],
+        message: $("s-text").value,
+      });
+      show("s-msg", true, "Sent.");
+    } catch (e) {
+      show("s-msg", false, "Couldn't send: " + e.message);
+    }
+  });
+});
+
+loadAccounts();
+</script>
+</body>
+</html>

@@ -405,6 +405,12 @@ func main() {
 	swaggerUrl := ginSwagger.URL(protocol + "://" + swaggerHost + "/swagger/doc.json")
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler, swaggerUrl))
 
+	// Setup page (account recovery, profile, test message). Disable with ENABLE_SETUP_UI=false.
+	if utils.GetEnv("ENABLE_SETUP_UI", "true") != "false" {
+		router.GET("/", api.SetupPage)
+		router.GET("/setup", api.SetupPage)
+	}
+
 	autoReceiveSchedule := utils.GetEnv("AUTO_RECEIVE_SCHEDULE", "")
 	if autoReceiveSchedule != "" {
 		p := cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow)

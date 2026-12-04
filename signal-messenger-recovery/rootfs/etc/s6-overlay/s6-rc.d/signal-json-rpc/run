@@ -1,0 +1,9 @@
+#!/command/with-contenv sh
+# Same as the upstream service, but run as signal-api so /config stays owned by one user.
+if [ "$MODE" != "json-rpc" ] && [ "$MODE" != "json-rpc-native" ]; then
+    echo "Running as mode: $MODE - skipping json-rpc setup"
+    exec sleep infinity
+fi
+
+exec 1>/dev/null
+exec s6-setuidgid signal-api jsonrpc2-helper

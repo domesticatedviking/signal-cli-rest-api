@@ -84,8 +84,11 @@ type Configuration struct {
 }
 
 type RegisterNumberRequest struct {
-	UseVoice bool   `json:"use_voice,omitempty"`
-	Captcha  string `json:"captcha,omitempty"`
+	UseVoice    bool   `json:"use_voice,omitempty"`
+	Captcha     string `json:"captcha,omitempty"`
+	RecoveryKey string `json:"recovery_key,omitempty" example:"abcd efgh ..."`
+	Totp        string `json:"totp,omitempty" example:"123456"`
+	Reregister  bool   `json:"reregister,omitempty" example:"false"`
 }
 
 type UnregisterNumberRequest struct {
@@ -166,6 +169,10 @@ type UpdateProfileRequest struct {
 	Name         string  `json:"name"`
 	Base64Avatar string  `json:"base64_avatar,omitempty"`
 	About        *string `json:"about,omitempty"`
+	// RemoveAvatar controls what happens when base64_avatar is empty.
+	// Omitted or true: the avatar is removed (the historic behaviour).
+	// false: the current avatar is kept, so only the name/about change.
+	RemoveAvatar *bool `json:"remove_avatar,omitempty" example:"false"`
 }
 
 type TrustIdentityRequest struct {
@@ -288,9 +295,10 @@ func (a *Api) About(c *gin.Context) {
 	c.JSON(200, a.signalClient.About())
 }
 
-// @Summary Register a phone number.
+// @Summary Register a phone number, or recover an account with its Recovery Key.
 // @Tags Devices
 // @Description Register a phone number with the signal network.
+// @Description To recover an existing account (including accounts without a phone number), call this endpoint with the account's ACI ("Account Key" in Signal Android) as {number} and set recovery_key. If Signal asks for a TOTP code, repeat the call with totp set. Recovering an account makes this device the primary device; the Signal app that held the account is logged out.
 // @Accept  json
 // @Produce  json
 // @Success 201
@@ -299,7 +307,7 @@ func (a *Api) About(c *gin.Context) {
 // @Param data body RegisterNumberRequest false "Additional Settings"
 // @Router /v1/register/{number} [post]
 func (a *Api) RegisterNumber(c *gin.Context) {
-	_, number, err := accountIdentifierFromParam(c)
+	idType, number, err := accountIdentifierFromParam(c)
 	if err != nil {
 		c.JSON(400, Error{Msg: err.Error()})
 		return
@@ -326,7 +334,12 @@ func (a *Api) RegisterNumber(c *gin.Context) {
 		return
 	}
 
-	err = a.signalClient.RegisterNumber(number, req.UseVoice, req.Captcha)
+	if req.RecoveryKey != "" || req.Totp != "" {
+		a.recoverAccount(c, idType, number, req)
+		return
+	}
+
+	err = a.signalClient.RegisterNumber(number, req.UseVoice, req.Captcha, req.Reregister)
 	if err != nil {
 		switch err.(type) {
 		case *client.InvalidTransportError:
@@ -336,6 +349,34 @@ func (a *Api) RegisterNumber(c *gin.Context) {
 			c.JSON(400, Error{Msg: err.Error()})
 			return
 		}
+	}
+	c.Writer.WriteHeader(201)
+}
+
+func (a *Api) recoverAccount(c *gin.Context, idType utils.IdentifierType, account string, req RegisterNumberRequest) {
+	if idType != utils.IdentifierACI {
+		c.JSON(400, Error{Msg: "Couldn't process request - recovering with a recovery key requires the account's ACI (Account Key) instead of a phone number"})
+		return
+	}
+	if req.UseVoice || req.Captcha != "" {
+		c.JSON(400, Error{Msg: "Couldn't process request - recovery_key can't be combined with use_voice or captcha"})
+		return
+	}
+	recoveryKey, err := utils.NormalizeRecoveryKey(req.RecoveryKey)
+	if err != nil {
+		c.JSON(400, Error{Msg: err.Error()})
+		return
+	}
+	totp := strings.TrimSpace(req.Totp)
+	if totp != "" && !utils.IsTotp(totp) {
+		c.JSON(400, Error{Msg: "Couldn't process request - totp must be a six-digit code"})
+		return
+	}
+
+	err = a.signalClient.RecoverAccount(account, recoveryKey, totp, req.Reregister)
+	if err != nil {
+		c.JSON(400, Error{Msg: err.Error()})
+		return
 	}
 	c.Writer.WriteHeader(201)
 }
@@ -1492,7 +1533,7 @@ func (a *Api) ServeAttachment(c *gin.Context) {
 
 // @Summary Update Profile.
 // @Tags Profiles
-// @Description Set your name and optional an avatar.
+// @Description Set your name and optional an avatar. If base64_avatar is empty, the avatar is removed unless remove_avatar is set to false.
 // @Produce  json
 // @Success 204 {string} OK
 // @Failure 400 {object} Error
@@ -1524,7 +1565,8 @@ func (a *Api) UpdateProfile(c *gin.Context) {
 		return
 	}
 
-	err = a.signalClient.UpdateProfile(number, req.Name, req.Base64Avatar, req.About)
+	removeAvatar := req.RemoveAvatar == nil || *req.RemoveAvatar
+	err = a.signalClient.UpdateProfile(number, req.Name, req.Base64Avatar, req.About, removeAvatar)
 	if err != nil {
 		c.JSON(400, Error{Msg: err.Error()})
 		return

@@ -1,0 +1,24 @@
+#!/command/with-contenv sh
+# Reads the add-on options and hands them to the services as environment variables.
+set -e
+OPTS=/data/options.json
+ENVDIR=/run/s6/container_environment
+
+opt() {
+  [ -f "$OPTS" ] || return 0
+  sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$OPTS" | head -n 1
+}
+
+MODE="$(opt mode)"; MODE="${MODE:-normal}"
+LOG_LEVEL="$(opt log_level)"; LOG_LEVEL="${LOG_LEVEL:-info}"
+
+printf '%s' "$MODE" > "$ENVDIR/MODE"
+printf '%s' "$LOG_LEVEL" > "$ENVDIR/LOG_LEVEL"
+printf '%s' /config > "$ENVDIR/SIGNAL_CLI_CONFIG_DIR"
+
+# signal-cli's data lives in the add-on's config folder (/addon_configs/<slug> on the host),
+# which survives restarts and updates and is included in backups.
+mkdir -p /config
+chown -R signal-api:signal-api /config
+
+echo "Signal add-on: mode=$MODE log_level=$LOG_LEVEL config=/config"

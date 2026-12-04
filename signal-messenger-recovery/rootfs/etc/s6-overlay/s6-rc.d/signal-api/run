@@ -1,0 +1,4 @@
+#!/command/with-contenv sh
+# Run the API as signal-api, so files signal-cli creates stay readable when you
+# run signal-cli by hand: docker exec -u signal-api <container> signal-cli --config /config ...
+exec s6-setuidgid signal-api signal-cli-rest-api -signal-cli-config="${SIGNAL_CLI_CONFIG_DIR}"
