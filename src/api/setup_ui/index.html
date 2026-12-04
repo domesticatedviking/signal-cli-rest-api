@@ -195,7 +195,11 @@ $("recover").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const form = ev.target;
   busy(form, async () => {
-    const aci = $("r-aci").value.trim();
+    // Signal Android shows the Account Key as 32 hex characters; the API wants dashes.
+    let aci = $("r-aci").value.replace(/\s+/g, "");
+    if (/^[0-9a-fA-F]{32}$/.test(aci)) {
+      aci = [aci.slice(0, 8), aci.slice(8, 12), aci.slice(12, 16), aci.slice(16, 20), aci.slice(20)].join("-");
+    }
     const body = { recovery_key: $("r-key").value, reregister: $("r-rereg").checked };
     const totp = $("r-totp").value.trim();
     if (totp) body.totp = totp;
