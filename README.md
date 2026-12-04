@@ -151,6 +151,8 @@ There are a bunch of environmental variables that can be set inside the docker c
 
 * `PORT`: Defaults to port `8080` unless this env var is set to tell it otherwise.
 
+* `ALLOWED_CLIENT_NETWORKS`: Comma-separated IP addresses or CIDR ranges (e.g. `127.0.0.0/8,192.168.1.0/24`). If set, requests from any other address are refused with `403`. Only the connection's own address is checked; `X-Forwarded-For` is ignored.
+
 * `DEFAULT_SIGNAL_TEXT_MODE`: Allows to set the default text mode that should be used when sending a message (supported values: `normal`, `styled`). The setting is only used in case the `text_mode` is not explicitly set in the payload of the `send` method.
 
 * `LOG_LEVEL`: Allows to set the log level. Supported values: `debug`, `info`, `warn`, `error`. If nothing is specified, it defaults to `info`.

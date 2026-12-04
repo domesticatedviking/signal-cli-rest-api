@@ -94,6 +94,7 @@ The contact IDs are listed on the setup page under **Contacts**.
 
 | Option | Values | Default | What it does |
 | --- | --- | --- | --- |
+| `network_access` | on, off | on | Whether devices on your network can use the API through the port under **Network** (8080 by default). Off: only Home Assistant, other add-ons and Open Web UI can use it; other devices get `403`. |
 | `mode` | `normal`, `native`, `json-rpc`, `json-rpc-native` | `json-rpc` | How signal-cli is run. In `normal` and `native` it starts for each request; in `json-rpc` and `json-rpc-native` it keeps running and `/v1/receive/<number>` becomes a websocket. |
 | `json_rpc_receive_mode` | `on-start`, `manual` | `manual` | `manual`: signal-cli only fetches messages while a client is connected to the receive websocket; messages sent while none is connected wait on Signal's servers and arrive when a client reconnects. `on-start`: signal-cli fetches all the time, and **messages that arrive while no client is connected are dropped**. |
 | `json_rpc_trust_new_identities` | `on-first-use`, `always`, `never` | `on-first-use` | Whether a contact's new safety number is trusted automatically. `on-first-use` trusts the first one only, so a changed safety number isn't trusted silently. |
@@ -145,7 +146,12 @@ config folder, then start this add-on.
 incoming messages and send messages as this account.
 
 - Through **Open Web UI** (ingress) it is protected by Home Assistant's login.
-- The host port (`8080` under **Network** on the Configuration tab) is off by default. Turn
-  it on only if a device outside Home Assistant needs the API, and make sure only the devices
-  that need it can reach that port (for example with firewall rules or a separate network).
-  Never forward it to the internet.
+- The port is set to `8080` under **Network** on the Configuration tab, and the
+  **Allow access from your network** option (`network_access`) is on, so devices on your
+  network can use the API. If only Home Assistant uses it (the `notify` setup above), turn
+  the option off: Home Assistant, other add-ons and Open Web UI keep working, and every other
+  device gets `403 Forbidden`. Home Assistant's **Network** section can't have an on/off
+  switch, which is why the switch is an option. Clearing the port field there also works:
+  it stops the port being opened on the host at all.
+- If devices do need the API, make sure only those devices can reach the port (for example
+  with firewall rules or a separate network). Never forward it to the internet.

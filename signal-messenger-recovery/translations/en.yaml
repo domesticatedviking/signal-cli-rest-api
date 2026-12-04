@@ -1,4 +1,10 @@
 configuration:
+  network_access:
+    name: Allow access from your network
+    description: >-
+      When on, devices on your network can use the API on the port below; when off,
+      only Home Assistant, this add-on's setup page and the add-on itself can, even
+      though the port stays open.
   mode:
     name: Mode
     description: >-
@@ -25,5 +31,6 @@ configuration:
       are masked even at debug.
 network:
   8080/tcp: >-
-    REST API for devices outside Home Assistant. It has no login, so only open
-    it to devices that need it.
+    Port for devices outside Home Assistant to reach the API. It has no login, so
+    only let devices that need it reach this port. Use "Allow access from your
+    network" above to turn this access off.

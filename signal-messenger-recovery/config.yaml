@@ -1,5 +1,5 @@
 name: Signal Messenger (no phone required)
-version: "0.102.0-rk7"
+version: "0.102.0-rk8"
 slug: signal_messenger_rk
 description: >-
   Signal REST API for accounts without a phone number: log in with the Account
@@ -20,15 +20,17 @@ panel_title: Signal
 map:
   - addon_config:rw
 ports:
-  8080/tcp: null
+  8080/tcp: 8080
 ports_description:
-  8080/tcp: REST API on the host (only for devices outside Home Assistant; it has no login)
+  8080/tcp: REST API for devices outside Home Assistant (it has no login)
 options:
+  network_access: true
   mode: json-rpc
   json_rpc_receive_mode: manual
   json_rpc_trust_new_identities: on-first-use
   log_level: info
 schema:
+  network_access: bool
   mode: list(normal|native|json-rpc|json-rpc-native)?
   json_rpc_receive_mode: list(on-start|manual)?
   json_rpc_trust_new_identities: list(on-first-use|always|never)?

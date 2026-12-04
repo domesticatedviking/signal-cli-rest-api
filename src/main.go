@@ -94,6 +94,24 @@ func main() {
 
 	router.Use(gin.Recovery())
 
+	// ALLOWED_CLIENT_NETWORKS restricts which addresses may use the API at all
+	// (comma-separated CIDRs). Unset: everyone who can reach the port.
+	if allowed := utils.GetEnv("ALLOWED_CLIENT_NETWORKS", ""); allowed != "" {
+		allowedNets, err := utils.ParseNetworks(allowed)
+		if err != nil {
+			log.Fatal("Invalid ALLOWED_CLIENT_NETWORKS: ", err.Error())
+		}
+		log.Info("Only accepting connections from ", allowed)
+		router.Use(func(c *gin.Context) {
+			if !utils.RemoteAddrAllowed(c.Request.RemoteAddr, allowedNets) {
+				log.Warn("Refused request from ", c.Request.RemoteAddr, " (not in ALLOWED_CLIENT_NETWORKS)")
+				c.AbortWithStatusJSON(403, gin.H{"error": "Access from this address is turned off"})
+				return
+			}
+			c.Next()
+		})
+	}
+
 	port := utils.GetEnv("PORT", "8080")
 	if _, err := strconv.Atoi(port); err != nil {
 		log.Fatal("Invalid PORT ", port, " set. PORT needs to be a number")

@@ -12,12 +12,19 @@ opt() {
   sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$OPTS" | head -n 1
 }
 
+# optbool NAME: prints true or false for a boolean option, or nothing when it isn't set.
+optbool() {
+  [ -f "$OPTS" ] || return 0
+  sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p" "$OPTS" | head -n 1
+}
+
 # export_env NAME VALUE: makes NAME=VALUE visible to the s6 services, if VALUE is set.
 export_env() {
   [ -n "$2" ] || return 0
   printf '%s' "$2" > "$ENVDIR/$1"
 }
 
+NETWORK_ACCESS="$(optbool network_access)"
 MODE="$(opt mode)"
 RECEIVE_MODE="$(opt json_rpc_receive_mode)"
 TRUST_NEW_IDENTITIES="$(opt json_rpc_trust_new_identities)"
@@ -41,6 +48,12 @@ case "$MODE" in
     ;;
 esac
 
+# network_access off: only loopback and Home Assistant's internal network
+# (Home Assistant itself, the setup page through ingress) may use the API.
+if [ "$NETWORK_ACCESS" = "false" ]; then
+  export_env ALLOWED_CLIENT_NETWORKS "127.0.0.0/8,::1/128,172.30.32.0/23"
+fi
+
 # signal-cli's data lives in the add-on's config folder (/addon_configs/<slug> on the host),
 # which survives restarts and updates and is included in backups. It is never moved.
 printf '%s' /config > "$ENVDIR/SIGNAL_CLI_CONFIG_DIR"
@@ -52,4 +65,4 @@ case "${MODE:-normal}" in
   json-rpc|json-rpc-native) EFFECTIVE_RECEIVE="${RECEIVE_MODE:-on-start}" ;;
   *) EFFECTIVE_RECEIVE="n/a (not json-rpc)" ;;
 esac
-echo "Signal add-on: MODE=${MODE:-normal} JSON_RPC_RECEIVE_MODE=${EFFECTIVE_RECEIVE} JSON_RPC_TRUST_NEW_IDENTITIES=${TRUST_NEW_IDENTITIES:-(signal-cli default)} LOG_LEVEL=${LOG_LEVEL:-info} config=/config"
+echo "Signal add-on: MODE=${MODE:-normal} JSON_RPC_RECEIVE_MODE=${EFFECTIVE_RECEIVE} JSON_RPC_TRUST_NEW_IDENTITIES=${TRUST_NEW_IDENTITIES:-(signal-cli default)} LOG_LEVEL=${LOG_LEVEL:-info} network_access=${NETWORK_ACCESS:-true} config=/config"

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.102.0-rk8
+
+- The port under **Network** is now filled in with `8080` by default instead of being
+  disabled.
+- New option **Allow access from your network** (`network_access`, on by default). Turn it
+  off to refuse requests from other devices (they get `403`) while Home Assistant, other
+  add-ons and Open Web UI keep working.
+- Updating from an earlier version: if Home Assistant saved the port as disabled, it keeps
+  that setting. If the field is still empty after updating, enter `8080` and save.
+
 ## 0.102.0-rk7
 
 - Docs: how to create a Signal account without a phone number and move it to the add-on.
