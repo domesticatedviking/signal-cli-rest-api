@@ -19,6 +19,26 @@ with a setup page that can:
 **Recovering an account makes this add-on the account's main device. Signal on the
 phone that held the account is logged out.** Use an account set aside for Home Assistant.
 
+## Username: how people reach the account
+
+An account without a phone number is found by its **username** (for example `helper.42`).
+The setup page shows it under **Username**, with its `https://signal.me/#eu/...` link and a
+QR code. In Signal, people tap **New chat → Find by username** and enter it, or scan the QR
+code; once they message the account, they appear under **Contacts**.
+
+If the page says it doesn't know the username (for example because it wasn't copied over
+during recovery, or you've forgotten it), set a new one there. Setting a username replaces
+the old one, and old links and QR codes stop working.
+
+The account can also message someone first by their username: put it (for example
+`friend.07`) in the recipients of `POST /v2/send`.
+
+The same information is available from the API:
+
+- `GET /v1/accounts/<number>/username` returns `{"username": ..., "username_link": ...}`
+- `GET /v1/accounts/<number>/username/qrcode` returns the QR code as a PNG
+- `POST /v1/accounts/<number>/username` with `{"username": "helper"}` sets a new one
+
 ## Home Assistant configuration
 
 ```yaml

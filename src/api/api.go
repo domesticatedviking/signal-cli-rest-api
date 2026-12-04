@@ -2569,6 +2569,63 @@ func (a *Api) UpdateAccountSettings(c *gin.Context) {
 	c.Status(201)
 }
 
+// @Summary Show the account's username.
+// @Tags Accounts
+// @Description Returns the account's own username and username link (https://signal.me/#eu/...) as signal-cli last stored them. Both are empty when this server doesn't know a username. Other people can find a numberless account by its username, or by opening or scanning the link.
+// @Produce  json
+// @Param number path string true "Account identifier (E.164 phone number or ACI UUID)"
+// @Success 200 {object} client.UsernameInfo
+// @Failure 400 {object} Error
+// @Failure 404 {object} Error
+// @Router /v1/accounts/{number}/username [get]
+func (a *Api) GetUsername(c *gin.Context) {
+	_, number, err := accountIdentifierFromParam(c)
+	if err != nil {
+		c.JSON(400, Error{Msg: err.Error()})
+		return
+	}
+	info, err := a.signalClient.GetUsername(number)
+	if err == client.ErrAccountNotFound {
+		c.JSON(404, Error{Msg: "Couldn't find account " + number + " on this server"})
+		return
+	} else if err != nil {
+		c.JSON(500, Error{Msg: "Couldn't read the username: " + err.Error()})
+		return
+	}
+	c.JSON(200, info)
+}
+
+// @Summary Show the account's username link as a QR code.
+// @Tags Accounts
+// @Description Returns a PNG QR code of the account's username link. Scanning it in a Signal app opens a chat with this account.
+// @Produce  png
+// @Param number path string true "Account identifier (E.164 phone number or ACI UUID)"
+// @Success 200 {string} string "PNG image"
+// @Failure 404 {object} Error
+// @Router /v1/accounts/{number}/username/qrcode [get]
+func (a *Api) GetUsernameQrCode(c *gin.Context) {
+	_, number, err := accountIdentifierFromParam(c)
+	if err != nil {
+		c.JSON(400, Error{Msg: err.Error()})
+		return
+	}
+	info, err := a.signalClient.GetUsername(number)
+	if err == client.ErrAccountNotFound || (err == nil && info.UsernameLink == "") {
+		c.JSON(404, Error{Msg: "This server doesn't know a username link for " + number})
+		return
+	} else if err != nil {
+		c.JSON(500, Error{Msg: "Couldn't read the username: " + err.Error()})
+		return
+	}
+	png, err := client.UsernameLinkQrCode(info.UsernameLink, 512)
+	if err != nil {
+		c.JSON(500, Error{Msg: err.Error()})
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.Data(200, "image/png", png)
+}
+
 // @Summary Set a username.
 // @Tags Accounts
 // @Description Allows to set the username that should be used for this account. This can either be just the nickname (e.g. test) or the complete username with discriminator (e.g. test.123). Returns the new username with discriminator and the username link.

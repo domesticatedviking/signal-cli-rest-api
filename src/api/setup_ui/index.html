@@ -50,6 +50,10 @@
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em; word-break: break-all; }
   .muted { color: var(--muted); }
   [hidden] { display: none !important; }
+  .userbox { display: flex; gap: 20px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  .username { font-size: 1.4rem; font-weight: 700; word-break: break-all; }
+  img.qr { width: 160px; height: 160px; background: #fff; padding: 6px; border-radius: 8px; border: 1px solid var(--line); }
+  button.small { padding: 4px 10px; font-size: .85em; margin-top: 6px; }
   .row2 { display: flex; gap: 12px; flex-wrap: wrap; }
   .row2 > div { flex: 1; min-width: 180px; }
   h2 .step { display: inline-flex; width: 1.6em; height: 1.6em; border-radius: 50%; align-items: center; justify-content: center;
@@ -111,8 +115,39 @@
 
   <!-- Steps 2-4 only appear once an account is selected -->
   <div id="account-steps" hidden>
+    <section id="username-step">
+      <h2><span class="step">2</span>Username</h2>
+      <p class="sub">An account without a phone number is found by its username. In Signal, people tap <b>New chat → Find by username</b> and enter it, or scan the QR code.</p>
+      <div id="u-loading" class="muted">Loading…</div>
+      <div id="u-have" hidden>
+        <div class="userbox">
+          <div>
+            <div class="username" id="u-name"></div>
+            <button class="secondary small" type="button" id="u-copy-name">Copy username</button>
+            <div id="u-link-row" hidden>
+              <label>Username link</label>
+              <code id="u-link"></code><br>
+              <button class="secondary small" type="button" id="u-copy-link">Copy link</button>
+            </div>
+          </div>
+          <img id="u-qr" class="qr" alt="QR code for the username link" hidden>
+        </div>
+      </div>
+      <p id="u-none" class="warn" hidden>This server doesn't know this account's username. If it had one, it may not have been copied over during recovery. Set one below; it replaces any username the account had.</p>
+      <details id="u-change">
+        <summary id="u-change-label">Set a different username</summary>
+        <form id="u-form" autocomplete="off">
+          <label for="u-input">New username <span class="hint">(a nickname such as <code>helper</code> gets random digits added; or give the full <code>helper.42</code>)</span></label>
+          <input type="text" id="u-input" required spellcheck="false" autocapitalize="off">
+          <p class="sub" style="margin:8px 0 0">The current username stops working, and so do links and QR codes made from it.</p>
+          <button type="submit">Set username</button>
+          <div class="msg" id="u-msg"></div>
+        </form>
+      </details>
+    </section>
+
     <section>
-      <h2><span class="step">2</span>Profile</h2>
+      <h2><span class="step">3</span>Profile</h2>
       <p class="sub">For <code class="acct-label"></code>. Saving sets every field below exactly as entered: a blank field removes that part of the profile. Recovery doesn't restore the profile, so set it here.</p>
       <form id="profile">
         <div class="row2">
@@ -148,18 +183,18 @@
     </section>
 
     <section>
-      <h2><span class="step">3</span>Contacts</h2>
-      <p class="sub">People this account knows. Use <b>Message</b> to fill in step 4.</p>
+      <h2><span class="step">4</span>Contacts</h2>
+      <p class="sub">People this account knows. Use <b>Message</b> to fill in step 5.</p>
       <ul class="list" id="contacts"></ul>
       <button class="secondary" type="button" id="c-load">Reload contacts</button>
       <div class="msg" id="c-msg"></div>
     </section>
 
     <section>
-      <h2><span class="step">4</span>Send a test message</h2>
+      <h2><span class="step">5</span>Send a test message</h2>
       <p class="sub">From <code class="acct-label"></code>.</p>
       <form id="send">
-        <label for="s-to">To <span class="hint">(phone number, or a contact's ID from step 3)</span></label>
+        <label for="s-to">To <span class="hint">(phone number, username such as name.42, or a contact's ID from step 4)</span></label>
         <input type="text" id="s-to" required spellcheck="false">
         <label for="s-text">Message</label>
         <textarea id="s-text" required>Test message from Home Assistant</textarea>
@@ -239,6 +274,7 @@ function selectAccount(id) {
   if (id !== selectAccount.last) { clear("acct-msg"); }
   selectAccount.last = id;
   $("account-steps").hidden = false;
+  loadUsername();
   loadContacts();
 }
 
@@ -360,6 +396,61 @@ $("profile").addEventListener("submit", (ev) => {
       show("p-msg", true, "Profile saved as \u201c" + $("p-shown").textContent + "\u201d. Other people's Signal apps may take a few minutes to show the change.");
     } catch (e) {
       show("p-msg", false, "Couldn't save the profile: " + e.message);
+    }
+  });
+});
+
+async function loadUsername() {
+  const acct = current();
+  $("u-loading").hidden = false; $("u-have").hidden = true; $("u-none").hidden = true;
+  try {
+    const info = await call("GET", "v1/accounts/" + encodeURIComponent(acct) + "/username");
+    if (acct !== current()) return;
+    $("u-loading").hidden = true;
+    if (info && info.username) {
+      $("u-name").textContent = info.username;
+      $("u-have").hidden = false;
+      $("u-change-label").textContent = "Set a different username";
+      $("u-change").open = false;
+      if (info.username_link) {
+        $("u-link").textContent = info.username_link;
+        $("u-link-row").hidden = false;
+        $("u-qr").src = "v1/accounts/" + encodeURIComponent(acct) + "/username/qrcode?t=" + Date.now();
+        $("u-qr").hidden = false;
+      } else {
+        $("u-link-row").hidden = true; $("u-qr").hidden = true;
+      }
+    } else {
+      $("u-none").hidden = false;
+      $("u-change-label").textContent = "Set a username";
+      $("u-change").open = true;
+    }
+  } catch (e) {
+    $("u-loading").hidden = true;
+    $("u-none").hidden = false;
+    $("u-none").textContent = "Couldn't read the username: " + e.message;
+  }
+}
+
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); const t = btn.textContent; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = t; }, 1500); }
+  catch (e) { window.prompt("Copy this:", text); }
+}
+$("u-copy-name").addEventListener("click", (e) => copyText($("u-name").textContent, e.target));
+$("u-copy-link").addEventListener("click", (e) => copyText($("u-link").textContent, e.target));
+
+$("u-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  busy(ev.target, async () => {
+    const name = $("u-input").value.trim().replace(/^@/, "");
+    try {
+      const res = await call("POST", "v1/accounts/" + encodeURIComponent(current()) + "/username", { username: name });
+      $("u-input").value = "";
+      await loadUsername();
+      show("u-msg", true, "Username set" + (res && res.username ? " to " + res.username : "") + ".");
+      $("u-change").open = true;
+    } catch (e) {
+      show("u-msg", false, "Couldn't set the username: " + e.message);
     }
   });
 });

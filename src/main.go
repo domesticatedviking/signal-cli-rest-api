@@ -255,6 +255,8 @@ func main() {
 			accounts.GET("", api.GetAccounts)
 			accounts.POST(":number/rate-limit-challenge", api.SubmitRateLimitChallenge)
 			accounts.PUT(":number/settings", api.UpdateAccountSettings)
+			accounts.GET(":number/username", api.GetUsername)
+			accounts.GET(":number/username/qrcode", api.GetUsernameQrCode)
 			accounts.POST(":number/username", api.SetUsername)
 			accounts.DELETE(":number/username", api.RemoveUsername)
 			accounts.POST(":number/pin", api.SetPin)

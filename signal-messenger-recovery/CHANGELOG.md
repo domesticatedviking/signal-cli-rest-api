@@ -12,6 +12,12 @@
 - Profile: first name, last name, about text and about emoji can all be set. A blank last
   name removes the old one instead of keeping it.
 - Profile updates in json-rpc mode now report signal-cli errors instead of always succeeding.
+- Receive websocket: messages that waited on Signal's servers while no client was connected
+  could be dropped right after reconnecting in `manual` mode. The API now listens before it
+  subscribes.
+- Username: the setup page shows the account's username, its signal.me link and a QR code,
+  and can set a new username. New API endpoints: `GET /v1/accounts/<number>/username` and
+  `GET /v1/accounts/<number>/username/qrcode`.
 - The signal-cli data folder is unchanged.
 
 ## 0.102.0-rk3
