@@ -1,4 +1,16 @@
 #!/command/with-contenv sh
+# In json-rpc mode the API reads jsonrpc2.yml, which the signal-json-rpc service
+# writes when it starts. Wait for it so the API doesn't exit on a fresh install.
+case "$MODE" in
+  json-rpc|json-rpc-native)
+    i=0
+    while [ ! -f "${SIGNAL_CLI_CONFIG_DIR}/jsonrpc2.yml" ] && [ $i -lt 60 ]; do
+      sleep 0.5
+      i=$((i + 1))
+    done
+    ;;
+esac
+
 # Run the API as signal-api, so files signal-cli creates stay readable when you
 # run signal-cli by hand: docker exec -u signal-api <container> signal-cli --config /config ...
 exec s6-setuidgid signal-api signal-cli-rest-api -signal-cli-config="${SIGNAL_CLI_CONFIG_DIR}"

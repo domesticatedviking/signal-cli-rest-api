@@ -36,11 +36,33 @@ The contact IDs are listed on the setup page under **Contacts**.
 
 ## Options
 
-- `mode`: `normal` (default), `native`, `json-rpc` or `json-rpc-native`.
-  `json-rpc` keeps signal-cli running and receives messages continuously, but
-  Home Assistant's `signal_messenger` integration can't receive messages in that mode.
-- `log_level`: `debug`, `info`, `warn` or `error`. Recovery Keys, 6-digit codes and
-  PINs are replaced with `***` in debug logs.
+| Option | Values | Default | What it does |
+| --- | --- | --- | --- |
+| `mode` | `normal`, `native`, `json-rpc`, `json-rpc-native` | `json-rpc` | How signal-cli is run. In `normal` and `native` it starts for each request; in `json-rpc` and `json-rpc-native` it keeps running and `/v1/receive/<number>` becomes a websocket. |
+| `json_rpc_receive_mode` | `on-start`, `manual` | `manual` | `manual`: signal-cli only fetches messages while a client is connected to the receive websocket; messages sent while none is connected wait on Signal's servers and arrive when a client reconnects. `on-start`: signal-cli fetches all the time, and **messages that arrive while no client is connected are dropped**. |
+| `json_rpc_trust_new_identities` | `on-first-use`, `always`, `never` | `on-first-use` | Whether a contact's new safety number is trusted automatically. `on-first-use` trusts the first one only, so a changed safety number isn't trusted silently. |
+| `log_level` | `debug`, `info`, `warn`, `error` | `info` | How much is logged. Recovery Keys, 6-digit codes and PINs are shown as `***` even at `debug`. |
+
+An option you clear isn't passed on, so the upstream default applies. The two `json_rpc_*`
+options only apply in `json-rpc` and `json-rpc-native` mode and are ignored otherwise.
+Restart the add-on after changing an option. The startup log shows the values in use, for example:
+
+```
+Signal add-on: MODE=json-rpc JSON_RPC_RECEIVE_MODE=manual ...
+```
+
+### Receiving messages
+
+A program that receives messages by keeping a websocket open to
+`ws://<host>:8080/v1/receive/<number>` needs `mode: json-rpc` with
+`json_rpc_receive_mode: manual`. That way, messages sent while it is disconnected (for
+example while it restarts) are delivered when it reconnects instead of being lost.
+`<number>` is the account's phone number, or its Account Key if it has none.
+
+In json-rpc mode, a plain HTTP `GET /v1/receive/<number>` (without a websocket upgrade)
+returns an error. That's expected: receive through the websocket. For the same reason,
+don't set up Home Assistant's `signal_messenger` integration to receive messages; use it
+only to send.
 
 ## Data and backups
 
@@ -63,6 +85,11 @@ config folder, then start this add-on.
 
 ## Security
 
-The REST API, including the setup page, has no login of its own. Through **Open Web UI**
-it is protected by Home Assistant's login. The host port (8080) is off by default; if you
-turn it on, anyone on your network can use the API.
+**The API has no authentication.** Anyone who can reach its port can read this account's
+incoming messages and send messages as this account.
+
+- Through **Open Web UI** (ingress) it is protected by Home Assistant's login.
+- The host port (`8080` under **Network** on the Configuration tab) is off by default. Turn
+  it on only if a device outside Home Assistant needs the API, and make sure only the devices
+  that need it can reach that port (for example with firewall rules or a separate network).
+  Never forward it to the internet.

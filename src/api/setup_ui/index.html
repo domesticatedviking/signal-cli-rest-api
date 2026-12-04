@@ -50,6 +50,8 @@
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em; word-break: break-all; }
   .muted { color: var(--muted); }
   [hidden] { display: none !important; }
+  .row2 { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row2 > div { flex: 1; min-width: 180px; }
   h2 .step { display: inline-flex; width: 1.6em; height: 1.6em; border-radius: 50%; align-items: center; justify-content: center;
              background: var(--accent); color: var(--accent-text); font-size: .8em; margin-right: 8px; vertical-align: 2px; }
   .current { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -111,16 +113,35 @@
   <div id="account-steps" hidden>
     <section>
       <h2><span class="step">2</span>Profile</h2>
-      <p class="sub">For <code class="acct-label"></code>. Recovery doesn't restore the name or picture, so set them here.</p>
+      <p class="sub">For <code class="acct-label"></code>. Saving sets every field below exactly as entered: a blank field removes that part of the profile. Recovery doesn't restore the profile, so set it here.</p>
       <form id="profile">
-        <label for="p-name">Profile name</label>
-        <input type="text" id="p-name" required>
-        <label for="p-about">About <span class="hint">(optional; leave empty to keep the current text)</span></label>
-        <input type="text" id="p-about">
-        <label for="p-avatar">Profile picture <span class="hint">(optional; JPG or PNG, square works best)</span></label>
-        <input type="file" id="p-avatar" accept="image/jpeg,image/png,image/webp">
+        <div class="row2">
+          <div>
+            <label for="p-given">First name</label>
+            <input type="text" id="p-given" required autocomplete="off">
+          </div>
+          <div>
+            <label for="p-family">Last name <span class="hint">(optional)</span></label>
+            <input type="text" id="p-family" autocomplete="off">
+          </div>
+        </div>
+        <p class="sub" style="margin:8px 0 0">Shown to others as: <b id="p-shown">–</b></p>
+        <div class="row2">
+          <div>
+            <label for="p-about">About <span class="hint">(optional)</span></label>
+            <input type="text" id="p-about" autocomplete="off">
+          </div>
+          <div style="max-width:140px">
+            <label for="p-emoji">About emoji <span class="hint">(optional)</span></label>
+            <input type="text" id="p-emoji" maxlength="8" autocomplete="off">
+          </div>
+        </div>
+        <label>Profile picture</label>
+        <label class="check"><input type="radio" name="p-pic" value="keep" checked> Keep the current picture</label>
+        <label class="check"><input type="radio" name="p-pic" value="new"> Upload a new picture</label>
+        <input type="file" id="p-avatar" accept="image/jpeg,image/png,image/webp" hidden style="margin-top:8px">
         <img class="preview" id="p-preview" alt="Selected picture">
-        <label class="check"><input type="checkbox" id="p-remove"> Remove the current picture</label>
+        <label class="check"><input type="radio" name="p-pic" value="remove"> Remove the picture</label>
         <button type="submit">Save profile</button>
         <div class="msg" id="p-msg"></div>
       </form>
@@ -275,7 +296,7 @@ $("recover").addEventListener("submit", (ev) => {
       await loadAccounts(aci);
       show("acct-msg", true, "Account recovered and now active on this server. The app that held it before has been logged out.");
       $("profile").scrollIntoView({ behavior: "smooth", block: "start" });
-      $("p-name").focus({ preventScroll: true });
+      $("p-given").focus({ preventScroll: true });
     } catch (e) {
       let text = "Recovery failed: " + e.message;
       if (/totp/i.test(e.message)) {
@@ -288,15 +309,24 @@ $("recover").addEventListener("submit", (ev) => {
   });
 });
 
+function picChoice() { return document.querySelector('input[name="p-pic"]:checked').value; }
+document.querySelectorAll('input[name="p-pic"]').forEach((r) => r.addEventListener("change", () => {
+  const isNew = picChoice() === "new";
+  $("p-avatar").hidden = !isNew;
+  if (!isNew) { $("p-avatar").value = ""; $("p-preview").style.display = "none"; }
+}));
 $("p-avatar").addEventListener("change", () => {
   const f = $("p-avatar").files[0];
   const img = $("p-preview");
-  if (f) { img.src = URL.createObjectURL(f); img.style.display = "block"; $("p-remove").checked = false; }
+  if (f) { img.src = URL.createObjectURL(f); img.style.display = "block"; }
   else { img.style.display = "none"; }
 });
-$("p-remove").addEventListener("change", (e) => {
-  if (e.target.checked) { $("p-avatar").value = ""; $("p-preview").style.display = "none"; }
-});
+function updateShownName() {
+  const name = [$("p-given").value.trim(), $("p-family").value.trim()].filter(Boolean).join(" ");
+  $("p-shown").textContent = name || "–";
+}
+$("p-given").addEventListener("input", updateShownName);
+$("p-family").addEventListener("input", updateShownName);
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -310,18 +340,24 @@ function fileToBase64(file) {
 $("profile").addEventListener("submit", (ev) => {
   ev.preventDefault();
   busy(ev.target, async () => {
-    const body = { name: $("p-name").value.trim(), remove_avatar: $("p-remove").checked };
-    const about = $("p-about").value.trim();
-    if (about) body.about = about;
-    const f = $("p-avatar").files[0];
+    // Every text field is sent, so a blank one clears that part of the profile.
+    const body = {
+      name: $("p-given").value.trim(),
+      family_name: $("p-family").value.trim(),
+      about: $("p-about").value.trim(),
+      about_emoji: $("p-emoji").value.trim(),
+      remove_avatar: picChoice() === "remove",
+    };
     try {
-      if (f) {
+      if (picChoice() === "new") {
+        const f = $("p-avatar").files[0];
+        if (!f) throw new Error("Choose a picture to upload, or pick another picture option.");
         if (f.size > 5 * 1024 * 1024) throw new Error("The picture is larger than 5 MB.");
         body.base64_avatar = await fileToBase64(f);
         body.remove_avatar = false;
       }
       await call("PUT", "v1/profiles/" + encodeURIComponent(current()), body);
-      show("p-msg", true, "Profile saved. Other people's Signal apps may take a few minutes to show the change.");
+      show("p-msg", true, "Profile saved as \u201c" + $("p-shown").textContent + "\u201d. Other people's Signal apps may take a few minutes to show the change.");
     } catch (e) {
       show("p-msg", false, "Couldn't save the profile: " + e.message);
     }

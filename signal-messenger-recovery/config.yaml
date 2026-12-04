@@ -1,5 +1,5 @@
 name: Signal Messenger (Recovery Key)
-version: "0.102.0-rk3"
+version: "0.102.0-rk4"
 slug: signal_messenger_rk
 description: >-
   Signal REST API for the signal_messenger integration, with a setup page for
@@ -22,10 +22,14 @@ map:
 ports:
   8080/tcp: null
 ports_description:
-  8080/tcp: REST API on the host (not needed for the Home Assistant integration)
+  8080/tcp: REST API on the host (only for devices outside Home Assistant; it has no login)
 options:
-  mode: normal
+  mode: json-rpc
+  json_rpc_receive_mode: manual
+  json_rpc_trust_new_identities: on-first-use
   log_level: info
 schema:
-  mode: list(normal|native|json-rpc|json-rpc-native)
-  log_level: list(debug|info|warn|error)
+  mode: list(normal|native|json-rpc|json-rpc-native)?
+  json_rpc_receive_mode: list(on-start|manual)?
+  json_rpc_trust_new_identities: list(on-first-use|always|never)?
+  log_level: list(debug|info|warn|error)?

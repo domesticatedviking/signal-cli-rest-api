@@ -1996,16 +1996,27 @@ func (s *SignalClient) GetAttachment(attachment string) ([]byte, error) {
 	return attachmentBytes, nil
 }
 
-func (s *SignalClient) UpdateProfile(number string, profileName string, base64Avatar string, about *string, removeAvatar bool) error {
+// ProfileUpdate holds the profile fields to change. Pointer fields left nil are
+// not sent, so signal-cli keeps their current value; an empty string removes them.
+type ProfileUpdate struct {
+	GivenName    string
+	FamilyName   *string
+	Base64Avatar string
+	RemoveAvatar bool
+	About        *string
+	AboutEmoji   *string
+}
+
+func (s *SignalClient) UpdateProfile(number string, p ProfileUpdate) error {
 	var err error
 	var avatarTmpPath string
-	if base64Avatar != "" {
+	if p.Base64Avatar != "" {
 		u, err := uuid.NewV4()
 		if err != nil {
 			return err
 		}
 
-		avatarBytes, err := base64.StdEncoding.DecodeString(base64Avatar)
+		avatarBytes, err := base64.StdEncoding.DecodeString(p.Base64Avatar)
 		if err != nil {
 			return errors.New("Couldn't decode base64 encoded avatar: " + err.Error())
 		}
@@ -2036,37 +2047,42 @@ func (s *SignalClient) UpdateProfile(number string, profileName string, base64Av
 
 	if s.signalCliMode == JsonRpc {
 		type Request struct {
-			Name         string  `json:"given-name"`
+			GivenName    string  `json:"given-name"`
+			FamilyName   *string `json:"family-name,omitempty"`
 			Avatar       string  `json:"avatar,omitempty"`
 			RemoveAvatar bool    `json:"remove-avatar"`
 			About        *string `json:"about,omitempty"`
+			AboutEmoji   *string `json:"about-emoji,omitempty"`
 		}
-		request := Request{Name: profileName}
-		request.About = about
-		if base64Avatar == "" {
-			request.RemoveAvatar = removeAvatar
+		request := Request{GivenName: p.GivenName, FamilyName: p.FamilyName, About: p.About, AboutEmoji: p.AboutEmoji}
+		if p.Base64Avatar == "" {
+			request.RemoveAvatar = p.RemoveAvatar
 		} else {
 			request.Avatar = avatarTmpPath
-			request.RemoveAvatar = false
 		}
 
-		jsonRpc2Client, err := s.getJsonRpc2Client()
-		if err != nil {
-			return err
+		var jsonRpc2Client *JsonRpc2Client
+		jsonRpc2Client, err = s.getJsonRpc2Client()
+		if err == nil {
+			_, err = jsonRpc2Client.getRaw("updateProfile", &number, request)
 		}
-		_, err = jsonRpc2Client.getRaw("updateProfile", &number, request)
 	} else {
-		cmd := []string{"--config", s.signalCliConfig, "-a", number, "updateProfile", "--given-name", profileName}
-		if base64Avatar == "" {
-			if removeAvatar {
+		cmd := []string{"--config", s.signalCliConfig, "-a", number, "updateProfile", "--given-name", p.GivenName}
+		if p.FamilyName != nil {
+			cmd = append(cmd, "--family-name", *p.FamilyName)
+		}
+		if p.Base64Avatar == "" {
+			if p.RemoveAvatar {
 				cmd = append(cmd, "--remove-avatar")
 			}
 		} else {
-			cmd = append(cmd, []string{"--avatar", avatarTmpPath}...)
+			cmd = append(cmd, "--avatar", avatarTmpPath)
 		}
-
-		if about != nil {
-			cmd = append(cmd, []string{"--about", *about}...)
+		if p.About != nil {
+			cmd = append(cmd, "--about", *p.About)
+		}
+		if p.AboutEmoji != nil {
+			cmd = append(cmd, "--about-emoji", *p.AboutEmoji)
 		}
 
 		_, err = s.cliClient.Execute(true, cmd, "")

@@ -1,24 +1,55 @@
 #!/command/with-contenv sh
 # Reads the add-on options and hands them to the services as environment variables.
+# A variable is only exported when its option is set, so the upstream defaults
+# apply otherwise.
 set -e
 OPTS=/data/options.json
 ENVDIR=/run/s6/container_environment
 
+# opt NAME: prints the option's string value, or nothing when it isn't set.
 opt() {
   [ -f "$OPTS" ] || return 0
   sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$OPTS" | head -n 1
 }
 
-MODE="$(opt mode)"; MODE="${MODE:-normal}"
-LOG_LEVEL="$(opt log_level)"; LOG_LEVEL="${LOG_LEVEL:-info}"
+# export_env NAME VALUE: makes NAME=VALUE visible to the s6 services, if VALUE is set.
+export_env() {
+  [ -n "$2" ] || return 0
+  printf '%s' "$2" > "$ENVDIR/$1"
+}
 
-printf '%s' "$MODE" > "$ENVDIR/MODE"
-printf '%s' "$LOG_LEVEL" > "$ENVDIR/LOG_LEVEL"
-printf '%s' /config > "$ENVDIR/SIGNAL_CLI_CONFIG_DIR"
+MODE="$(opt mode)"
+RECEIVE_MODE="$(opt json_rpc_receive_mode)"
+TRUST_NEW_IDENTITIES="$(opt json_rpc_trust_new_identities)"
+LOG_LEVEL="$(opt log_level)"
+
+export_env MODE "$MODE"
+export_env LOG_LEVEL "$LOG_LEVEL"
+
+case "$MODE" in
+  json-rpc|json-rpc-native)
+    export_env JSON_RPC_RECEIVE_MODE "$RECEIVE_MODE"
+    export_env JSON_RPC_TRUST_NEW_IDENTITIES "$TRUST_NEW_IDENTITIES"
+    ;;
+  *)
+    # The API refuses to start if JSON_RPC_RECEIVE_MODE is set outside json-rpc mode.
+    if [ -n "$RECEIVE_MODE$TRUST_NEW_IDENTITIES" ]; then
+      echo "Signal add-on: mode is '${MODE:-normal}', so json_rpc_receive_mode and json_rpc_trust_new_identities are ignored"
+    fi
+    RECEIVE_MODE=""
+    TRUST_NEW_IDENTITIES=""
+    ;;
+esac
 
 # signal-cli's data lives in the add-on's config folder (/addon_configs/<slug> on the host),
-# which survives restarts and updates and is included in backups.
+# which survives restarts and updates and is included in backups. It is never moved.
+printf '%s' /config > "$ENVDIR/SIGNAL_CLI_CONFIG_DIR"
 mkdir -p /config
 chown -R signal-api:signal-api /config
 
-echo "Signal add-on: mode=$MODE log_level=$LOG_LEVEL config=/config"
+# Effective values, including the upstream defaults used when an option isn't set.
+case "${MODE:-normal}" in
+  json-rpc|json-rpc-native) EFFECTIVE_RECEIVE="${RECEIVE_MODE:-on-start}" ;;
+  *) EFFECTIVE_RECEIVE="n/a (not json-rpc)" ;;
+esac
+echo "Signal add-on: MODE=${MODE:-normal} JSON_RPC_RECEIVE_MODE=${EFFECTIVE_RECEIVE} JSON_RPC_TRUST_NEW_IDENTITIES=${TRUST_NEW_IDENTITIES:-(signal-cli default)} LOG_LEVEL=${LOG_LEVEL:-info} config=/config"

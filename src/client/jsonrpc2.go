@@ -382,16 +382,24 @@ func (r *JsonRpc2Client) GetReceiveChannel(account string) (chan JsonRpc2Receive
 		return c, "", err
 	}
 
-	if r.jsonRpcReceiveMode == Manual {
-		if err := r.acquireReceiveSubscription(account); err != nil {
-			return c, "", fmt.Errorf("Couldn't create subscription for account %s: %w", account, err)
-		}
-	}
-
+	// Register the channel before subscribing: in manual receive mode signal-cli
+	// starts delivering (and acknowledging to the server) messages that were
+	// waiting as soon as subscribeReceive returns, and any that arrived before the
+	// channel existed would be dropped and lost.
 	r.receivedMessagesMutex.Lock()
 	r.receivedMessagesChannels[channelUuid.String()] = c
 	r.accountsByChannelUuid[channelUuid.String()] = account
 	r.receivedMessagesMutex.Unlock()
+
+	if r.jsonRpcReceiveMode == Manual {
+		if err := r.acquireReceiveSubscription(account); err != nil {
+			r.receivedMessagesMutex.Lock()
+			delete(r.receivedMessagesChannels, channelUuid.String())
+			delete(r.accountsByChannelUuid, channelUuid.String())
+			r.receivedMessagesMutex.Unlock()
+			return c, "", fmt.Errorf("Couldn't create subscription for account %s: %w", account, err)
+		}
+	}
 
 	return c, channelUuid.String(), nil
 }

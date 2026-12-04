@@ -166,9 +166,14 @@ type CreateGroupResponse struct {
 }
 
 type UpdateProfileRequest struct {
-	Name         string  `json:"name"`
+	// Name is the given (first) name.
+	Name string `json:"name"`
+	// FamilyName is the family (last) name. Omitted: left as it is. Empty string: removed.
+	FamilyName   *string `json:"family_name,omitempty"`
 	Base64Avatar string  `json:"base64_avatar,omitempty"`
 	About        *string `json:"about,omitempty"`
+	// AboutEmoji is shown next to the about text. Omitted: left as it is. Empty string: removed.
+	AboutEmoji *string `json:"about_emoji,omitempty"`
 	// RemoveAvatar controls what happens when base64_avatar is empty.
 	// Omitted or true: the avatar is removed (the historic behaviour).
 	// false: the current avatar is kept, so only the name/about change.
@@ -1533,7 +1538,7 @@ func (a *Api) ServeAttachment(c *gin.Context) {
 
 // @Summary Update Profile.
 // @Tags Profiles
-// @Description Set your name and optional an avatar. If base64_avatar is empty, the avatar is removed unless remove_avatar is set to false.
+// @Description Set your name and optional an avatar. name is the given (first) name; family_name sets the family (last) name, and an empty family_name removes it. If base64_avatar is empty, the avatar is removed unless remove_avatar is set to false.
 // @Produce  json
 // @Success 204 {string} OK
 // @Failure 400 {object} Error
@@ -1566,7 +1571,14 @@ func (a *Api) UpdateProfile(c *gin.Context) {
 	}
 
 	removeAvatar := req.RemoveAvatar == nil || *req.RemoveAvatar
-	err = a.signalClient.UpdateProfile(number, req.Name, req.Base64Avatar, req.About, removeAvatar)
+	err = a.signalClient.UpdateProfile(number, client.ProfileUpdate{
+		GivenName:    req.Name,
+		FamilyName:   req.FamilyName,
+		Base64Avatar: req.Base64Avatar,
+		RemoveAvatar: removeAvatar,
+		About:        req.About,
+		AboutEmoji:   req.AboutEmoji,
+	})
 	if err != nil {
 		c.JSON(400, Error{Msg: err.Error()})
 		return

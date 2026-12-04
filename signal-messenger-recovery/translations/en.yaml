@@ -1,0 +1,29 @@
+configuration:
+  mode:
+    name: Mode
+    description: >-
+      How the API runs signal-cli: normal and native start it for each request,
+      json-rpc and json-rpc-native keep it running so /v1/receive/<number> is a
+      websocket that streams messages as they arrive.
+  json_rpc_receive_mode:
+    name: Receive mode (json-rpc only)
+    description: >-
+      manual fetches messages only while a client is connected to the receive
+      websocket, so messages wait on Signal's servers until it reconnects;
+      on-start fetches all the time and drops messages that arrive while no
+      client is connected.
+  json_rpc_trust_new_identities:
+    name: Trust new identities (json-rpc only)
+    description: >-
+      Whether to trust a contact's new safety number automatically: on-first-use
+      trusts only the first one and blocks changed ones until you approve them,
+      always trusts every change, never trusts any without approval.
+  log_level:
+    name: Log level
+    description: >-
+      How much the API writes to the add-on log; secrets such as Recovery Keys
+      are masked even at debug.
+network:
+  8080/tcp: >-
+    REST API for devices outside Home Assistant. It has no login, so only open
+    it to devices that need it.
