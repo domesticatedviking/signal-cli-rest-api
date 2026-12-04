@@ -3051,10 +3051,19 @@ func (s *SignalClient) ListContacts(number string, allRecipients bool, recipient
 		entry.Nickname.Name = value.Nickname
 		entry.Nickname.GivenName = value.NickGivenName
 		entry.Nickname.FamilyName = value.NickFamilyName
+		if entry.ProfileName == "" {
+			// signal-cli's JSON output has no profileName; the name is in profile.givenName/familyName.
+			entry.ProfileName = profileDisplayName(value.Profile.GivenName, value.Profile.FamilyName)
+		}
 		resp = append(resp, entry)
 	}
 
 	return resp, nil
+}
+
+// profileDisplayName joins a profile's given and family name the way Signal shows it.
+func profileDisplayName(givenName string, familyName string) string {
+	return strings.TrimSpace(strings.TrimSpace(givenName) + " " + strings.TrimSpace(familyName))
 }
 
 func (s *SignalClient) SetPin(number string, registrationLockPin string) error {

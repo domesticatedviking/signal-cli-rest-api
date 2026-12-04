@@ -1,5 +1,5 @@
 name: Signal Messenger (Recovery Key)
-version: "0.102.0-rk4"
+version: "0.102.0-rk5"
 slug: signal_messenger_rk
 description: >-
   Signal REST API for the signal_messenger integration, with a setup page for

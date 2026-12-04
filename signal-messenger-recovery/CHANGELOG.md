@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.102.0-rk5
+
+- Contacts showed "(no name)": signal-cli's JSON output keeps the name in the contact's
+  profile, which the API didn't read. `profile_name` in `GET /v1/contacts/<number>` is now
+  filled from the profile's first and last name, and the setup page shows it (a nickname
+  you gave the contact takes priority). The contact's username is shown when known.
+
 ## 0.102.0-rk4
 
 - New options on the Configuration tab: `json_rpc_receive_mode` (default `manual`) and

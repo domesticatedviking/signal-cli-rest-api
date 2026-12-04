@@ -455,6 +455,13 @@ $("u-form").addEventListener("submit", (ev) => {
   });
 });
 
+// The name you gave the contact wins, then the name they set in their own Signal profile.
+function contactName(c) {
+  const nick = c.nickname && (c.nickname.name || [c.nickname.given_name, c.nickname.family_name].filter(Boolean).join(" "));
+  const prof = c.profile && [c.profile.given_name, c.profile.lastname].filter(Boolean).join(" ");
+  return nick || c.name || c.profile_name || prof || c.username || "(no name yet)";
+}
+
 async function loadContacts() {
   const acct = current();
   const list = $("contacts");
@@ -472,9 +479,9 @@ async function loadContacts() {
       const li = document.createElement("li");
       const left = document.createElement("div");
       const name = document.createElement("span");
-      name.textContent = c.profile_name || c.name || c.given_name || c.username || "(no name)";
+      name.textContent = contactName(c);
       const id = document.createElement("code");
-      id.textContent = c.number || c.uuid;
+      id.textContent = [c.number || c.uuid, c.username].filter(Boolean).join("  ·  ");
       left.appendChild(name); left.appendChild(document.createElement("br")); left.appendChild(id);
       const use = document.createElement("button");
       use.type = "button"; use.className = "secondary"; use.textContent = "Message"; use.style.marginTop = "0";

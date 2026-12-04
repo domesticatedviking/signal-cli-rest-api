@@ -53,3 +53,17 @@ func TestSignalCliProfileBadgesToProfileBadgesWithoutBadges(t *testing.T) {
 		t.Errorf("expected [], got %s", encoded)
 	}
 }
+
+func TestProfileDisplayName(t *testing.T) {
+	cases := map[[2]string]string{
+		{"Ada", "Lovelace"}: "Ada Lovelace",
+		{"Ada", ""}:         "Ada",
+		{"", "Lovelace"}:    "Lovelace",
+		{" ", " "}:          "",
+	}
+	for in, want := range cases {
+		if got := profileDisplayName(in[0], in[1]); got != want {
+			t.Fatalf("profileDisplayName(%q, %q) = %q, want %q", in[0], in[1], got, want)
+		}
+	}
+}
