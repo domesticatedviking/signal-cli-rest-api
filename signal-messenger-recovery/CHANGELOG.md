@@ -4,6 +4,7 @@
 
 - Docs: how to create a Signal account without a phone number and move it to the add-on.
 - New `tools/android-emulator` scripts for running Signal Android in an emulator on Linux.
+- Removed the emulator QR-camera script; it didn't work.
 - The setup page calls the 32-character value "Account ID", as Signal does (also known as
   Account Key).
 
